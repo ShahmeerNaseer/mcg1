@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>MCG1 — Multiplayer Car Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: monospace; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+    #hud {
+      position: fixed; top: 12px; left: 12px; color: #fff;
+      text-shadow: 0 1px 2px #000; user-select: none; pointer-events: none;
+    }
+    #help {
+      position: fixed; bottom: 12px; left: 12px; color: #fff;
+      text-shadow: 0 1px 2px #000; font-size: 13px; user-select: none; pointer-events: none;
+    }
+    #menu {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at 50% 30%, #1a2a3a 0%, #0b1018 70%);
+      color: #fff; font-family: monospace; user-select: none;
+    }
+    #menu h1 { font-size: 56px; letter-spacing: 8px; color: #ffb84d; text-shadow: 0 0 24px rgba(255,150,50,.5); }
+    #menu p { margin: 12px 0 28px; color: #9fb4c8; font-size: 14px; }
+    #menu button {
+      display: block; margin: 10px auto; padding: 12px 40px; min-width: 260px;
+      font-size: 16px; font-family: monospace; letter-spacing: 2px;
+      color: #0b1018; background: #ffb84d; border: none; border-radius: 4px;
+      cursor: pointer; transition: transform .15s, box-shadow .15s;
+    }
+    #menu button:hover:not(:disabled) { transform: scale(1.04); box-shadow: 0 0 24px rgba(255,184,77,.5); }
+    #menu button:disabled { background: #5a6a7a; cursor: wait; }
+    #menu button.ghost { background: transparent; color: #9fb4c8; border: 1px solid #3a4a5a; }
+    .panel { margin-top: 8px; }
+    .panel input {
+      display: block; margin: 8px auto; padding: 10px 14px; width: 260px;
+      font-family: monospace; font-size: 15px; text-align: center;
+      background: #101820; color: #fff; border: 1px solid #3a4a5a; border-radius: 4px;
+    }
+    .panel input:focus { outline: none; border-color: #ffb84d; }
+    #lobbyEntries { max-height: 220px; overflow-y: auto; margin: 10px auto; width: 300px; }
+    .lobbyRow {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #101820; border: 1px solid #2a3a4a; border-radius: 4px;
+      padding: 8px 12px; margin: 6px 0; color: #cfe0f0; font-size: 14px;
+    }
+    .lobbyRow button { margin: 0; padding: 6px 16px; min-width: 0; font-size: 13px; }
+    #playerList { margin: 12px auto; color: #cfe0f0; font-size: 15px; min-height: 40px; }
+    #passError { color: #ff6a5a; font-size: 13px; min-height: 16px; margin-top: 6px; }
+    #roomName { color: #ffb84d; font-size: 22px; letter-spacing: 2px; }
+    #roomStatus { color: #7d93a8; font-size: 13px; margin-top: 10px; }
+    #loadStatus { margin-top: 18px; color: #7d93a8; font-size: 13px; min-height: 18px; }
+    #vignette {
+      position: fixed; inset: 0; z-index: 5; pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(10,8,5,0.38) 100%);
+    }
+    #grade {
+      position: fixed; inset: 0; z-index: 4; pointer-events: none;
+      background: linear-gradient(rgba(255,190,110,0.06), rgba(30,60,140,0.05));
+      mix-blend-mode: overlay;
+    }
+    /* ---- fullscreen button (always visible, above menu) ---- */
+    #fsBtn {
+      position: fixed; top: 12px; right: 12px; z-index: 20;
+      padding: 8px 16px; font-family: monospace; font-size: 13px; letter-spacing: 1px;
+      color: #fff; background: rgba(10,16,24,0.55); border: 1px solid #3a4a5a;
+      border-radius: 4px; cursor: pointer;
+    }
+    #fsBtn:active { background: rgba(255,184,77,0.3); }
+    /* ---- touch controls ---- */
+    #touchUI { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+    #joyBase {
+      position: absolute; left: 24px; bottom: 28px; width: 130px; height: 130px;
+      border-radius: 50%; background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.25); pointer-events: auto; touch-action: none;
+    }
+    #joyKnob {
+      position: absolute; left: 50%; top: 50%; width: 54px; height: 54px;
+      border-radius: 50%; background: rgba(255,184,77,0.75);
+      border: 2px solid rgba(255,255,255,0.5);
+      transform: translate(-50%, -50%);
+    }
+    #pedals { position: absolute; right: 20px; bottom: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; }
+    .pedal {
+      pointer-events: auto; touch-action: none;
+      width: 92px; height: 64px; border-radius: 12px;
+      font-family: monospace; font-size: 15px; font-weight: bold; letter-spacing: 1px;
+      color: #fff; border: 2px solid rgba(255,255,255,0.3); cursor: pointer;
+    }
+    #btnGas { background: rgba(60,160,60,0.55); }
+    #btnBrake { background: rgba(180,50,50,0.55); }
+    #btnDrift { background: rgba(80,80,200,0.5); width: 76px; height: 48px; font-size: 12px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js",
+        "firebase/database": "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="menu">
+    <h1>MCG1</h1>
+    <p>Multiplayer Checkpoint Race</p>
+
+    <div id="mainMenu">
+      <button id="createBtn">CREATE LOBBY</button>
+      <button id="joinBtn">JOIN LOBBY</button>
+      <button id="quickBtn" class="ghost">QUICK PLAY</button>
+    </div>
+
+    <div id="createForm" class="panel" hidden>
+      <input id="lobbyName" maxlength="24" placeholder="Lobby name">
+      <input id="lobbyPass" type="password" maxlength="24" placeholder="Password (optional)">
+      <button id="createConfirm">CREATE</button>
+      <button class="ghost backBtn">BACK</button>
+    </div>
+
+    <div id="lobbyList" class="panel" hidden>
+      <div id="lobbyEntries">Loading lobbies…</div>
+      <button class="ghost backBtn">BACK</button>
+    </div>
+
+    <div id="passPrompt" class="panel" hidden>
+      <div id="passLobbyName" style="color:#cfe0f0;font-size:14px"></div>
+      <input id="passInput" type="password" maxlength="24" placeholder="Enter password">
+      <button id="passConfirm">JOIN</button>
+      <div id="passError"></div>
+      <button class="ghost backBtn">BACK</button>
+    </div>
+
+    <div id="lobbyRoom" class="panel" hidden>
+      <div id="roomName"></div>
+      <div id="playerList"></div>
+      <button id="startRaceBtn" hidden>START RACE</button>
+      <div id="roomStatus">Waiting for players…</div>
+      <button id="leaveLobbyBtn" class="ghost">LEAVE LOBBY</button>
+    </div>
+
+    <div id="loadStatus">Ready when you are.</div>
+  </div>
+  <button id="fsBtn" title="Fullscreen">⛶ FULLSCREEN</button>
+  <div id="touchUI" hidden>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="pedals">
+      <button id="btnDrift" class="pedal">DRIFT</button>
+      <button id="btnBrake" class="pedal">BRAKE</button>
+      <button id="btnGas" class="pedal">GAS</button>
+    </div>
+  </div>
+  <div id="grade"></div>
+  <div id="vignette"></div>
+  <div id="hud"></div>
+  <div id="help">W/S accelerate &amp; brake &nbsp; A/D steer &nbsp; Space/Shift drift &nbsp; follow the road through the orange gate &nbsp; 7 laps &nbsp; R = restart &nbsp; (third-person)</div>
+  <script type="module" src="./client.js"></script>
+</body>
+</html>
